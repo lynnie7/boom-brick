@@ -30,6 +30,7 @@ const MAP_MAX_OPEN_SQUARES: Dictionary[MapGen.Kind, int] = {
 	MapGen.Kind.PIRATE: 14,
 	MapGen.Kind.ZOO: 16,
 	MapGen.Kind.REEF: 24,
+	MapGen.Kind.SPACE: 22,
 }
 const MAP_MAX_WALL := 4
 const MAP_MAX_NOOK_CELLS := 6
@@ -42,6 +43,7 @@ const MAP_GAPS: Dictionary[MapGen.Kind, Vector2] = {
 	MapGen.Kind.PIRATE: Vector2(0.0, 0.08),
 	MapGen.Kind.ZOO: Vector2(0.0, 0.08),
 	MapGen.Kind.REEF: Vector2(0.0, 0.08),
+	MapGen.Kind.SPACE: Vector2(0.0, 0.08),
 }
 ## How long a player with one bomb needs to break a brick and walk on.
 const MAP_BRICK_SECONDS := 4.5
@@ -82,6 +84,15 @@ const GASP_SPEED_FACTOR := 0.75
 const VENT_INTERVAL := 20.0
 const VENT_WARNING := 3.0
 const AIR_SEND_RATE := 8.0
+
+## Space: cells per second; the push is faster, so a shoved monkey keeps ahead of it.
+const SATELLITE_SPEED := 1.5
+const SATELLITE_PUSH_SPEED := 3.0
+const METEOR_FIRST := 15.0
+const METEOR_INTERVAL := 8.0
+const METEOR_WARNING := 2.0
+## Steps from a monkey within which a meteor prefers to land.
+const METEOR_NEAR := 3
 
 const POWER_UP_DROP_CHANCE := 0.3
 const WEIGHT_BOMB := 25

@@ -1,7 +1,7 @@
 class_name MatchRecord
 extends RefCounted
 
-enum Cause { BOMB, MINE, PINEAPPLE, HAMMER, CANNON, WALL, DROWN, TRAP }
+enum Cause { BOMB, MINE, PINEAPPLE, HAMMER, CANNON, WALL, DROWN, TRAP, METEOR }
 enum Medal { GOLD_EXCEPTIONAL, SILVER_FEAT, BRONZE_FUNNY }
 
 const MAX_AWARDS := 4

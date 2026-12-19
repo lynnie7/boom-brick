@@ -27,6 +27,11 @@ var keeper_fed := true
 var has_reef := false
 ## Reef: from the host's air updates, predicted in between.
 var air: Dictionary[int, float] = {}
+var has_space := false
+## Space: the cells the satellite covers this frame, and the announced meteors not landed yet by index.
+var satellite_cells: Array[Vector2i] = []
+var meteors: Dictionary[int, Vector2i] = {}
+var meteors_planned := 0
 var round_player_count := 0
 var rng := RandomNumberGenerator.new()
 var awaiting_handover := false
@@ -121,6 +126,26 @@ func alive_positions(except_id: int) -> Dictionary[int, Vector2]:
 	return result
 
 
+## Movement's solid check, with the satellite on Space.
+func solid_check(grid: ArenaGrid) -> Callable:
+	var base := Movement.solid_check(grid, bombs)
+	if not has_space:
+		return base
+	# The array, not self: a lambda holding the state would keep it alive for ever.
+	var satellite := satellite_cells
+	return func(cell: Vector2i) -> bool: return base.call(cell) or satellite.has(cell)
+
+
+## The grid flames see: on Space, the satellite stops them like a rock.
+func blast_grid() -> ArenaGrid:
+	if satellite_cells.is_empty():
+		return arena.grid
+	var grid := arena.grid.duplicate()
+	for cell: Vector2i in satellite_cells:
+		grid.set_cell(cell, ArenaGrid.Cell.ROCK)
+	return grid
+
+
 func air_of(peer_id: int) -> float:
 	return air.get(peer_id, Tuning.AIR_MAX)
 
@@ -170,6 +195,9 @@ func clear_round() -> void:
 	keeper_fired = true
 	keeper_fed = true
 	air.clear()
+	satellite_cells.clear()
+	meteors.clear()
+	meteors_planned = 0
 	closed = 0
 
 

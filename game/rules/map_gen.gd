@@ -5,9 +5,9 @@ extends RefCounted
 ## meet at once.
 ## Christmas ice is random, under rocks and bricks too.
 
-enum Kind { JUNGLE, RIVER, CHRISTMAS, PIRATE, ZOO, REEF }
+enum Kind { JUNGLE, RIVER, CHRISTMAS, PIRATE, ZOO, REEF, SPACE }
 
-const NAMES: Array[String] = ["Jungle", "River", "Christmas", "Pirate", "Zoo", "Reef"]
+const NAMES: Array[String] = ["Jungle", "River", "Christmas", "Pirate", "Zoo", "Reef", "Space"]
 const RIVER_RECT := Rect2i(4, 3, 5, 5)
 const SEA_ROW := ArenaGrid.HEIGHT / 2
 const BRIDGE_COLUMNS: Array[int] = [3, 6, 9]
@@ -142,6 +142,11 @@ static func reef_open_cells() -> Array[Vector2i]:
 	return result
 
 
+## Space: the satellite's lane and the pads stay bare, bricks included.
+static func space_open_cells() -> Array[Vector2i]:
+	return Space.lane_cells() + Space.PADS
+
+
 static func rock_free_cells() -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
 	for cell: Vector2i in inner_cells():
@@ -176,6 +181,8 @@ static func _ground(kind: Kind, rng: RandomNumberGenerator) -> ArenaGrid:
 			for x: int in range(1, ArenaGrid.WIDTH - 1):
 				if not BRIDGE_COLUMNS.has(x):
 					grid.set_cell(Vector2i(x, SEA_ROW), ArenaGrid.Cell.SEA)
+		Kind.SPACE:
+			Space.add_pads(grid)
 	_add_trees(grid, kind, rng)
 	return grid
 
@@ -229,6 +236,8 @@ static func _kept_open(kind: Kind) -> Array[Vector2i]:
 			return pirate_open_cells()
 		Kind.REEF:
 			return reef_open_cells()
+		Kind.SPACE:
+			return space_open_cells()
 	return []
 
 
@@ -317,8 +326,8 @@ static func _thaw_rocks(grid: ArenaGrid, rng: RandomNumberGenerator) -> Array[Ve
 
 static func _add_bricks(grid: ArenaGrid, kind: Kind, rng: RandomNumberGenerator, kept_empty: Array[Vector2i] = []) -> void:
 	var starts := ArenaGrid.spawn_safe_cells()
-	if kind == Kind.REEF:
-		starts.append_array(reef_open_cells())
+	if kind == Kind.REEF or kind == Kind.SPACE:
+		starts.append_array(_kept_open(kind))
 	var cells := inner_cells().filter(func(cell: Vector2i) -> bool:
 		return _can_build(grid, cell) and not starts.has(cell) and not kept_empty.has(cell))
 	shuffle(cells, rng)

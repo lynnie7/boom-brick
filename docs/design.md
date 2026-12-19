@@ -10,6 +10,7 @@
 - Short and tense: quick rounds, then the arena closes in. One survivor.
 - Varied: a new map every round. Each map adds one twist, never a new control. A twist that can kill on its own, like Reef's air, stops when the walls close in: the walls decide the end.
 - Readable at a glance on a phone: a player always knows where they are and what can kill them.
+- Space: pads send monkeys and flames to the twin pad; the satellite blocks flames and shoves, never kills; meteors warn, then leave a crater that never cuts the map in two.
 
 ## Fairness
 - Nothing hidden from a player that matters to them, except their own mines from others.

@@ -20,7 +20,7 @@ A party game for friends in the same room. Everyone joins from their own phone o
 ## Why you'll love it
 - **One button.** Move, drop a bomb. Anyone gets it at once.
 - **Short rounds.** Then stone blocks spiral in and close the arena.
-- **A new map every round.** Each brings its own twist: river currents, ice, cannons, a moody zoo keeper, a reef where you swim from vent to vent for air.
+- **A new map every round.** Each brings its own twist: river currents, ice, cannons, a moody zoo keeper, a reef where you swim from vent to vent for air, a space station with teleport pads, a satellite and meteors.
 - **Items with attitude.** Blowguns, hidden mines, hammers, throwable pineapples and more.
 - **Bots that play fair.** Several levels. They fill empty seats and see only what you see.
 - **Made for phones.** Lost Wi-Fi, a call, a killed app: you rejoin and keep your seat.

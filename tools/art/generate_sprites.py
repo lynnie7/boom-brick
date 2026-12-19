@@ -3722,6 +3722,388 @@ def build_reef_preview():
     return frame_arena(shown, Image.open(OUT / "reef_border_post.png").convert("RGBA")).convert("RGB")
 
 
+SPACE = {
+    "deck": "#8A93C4",
+    "deck_alt": "#828BBC",
+    "deck_seam": "#646DA0",
+    "deck_light": "#A9B1DE",
+    "rivet": "#5A6292",
+    "crate": "#F08A3C",
+    "crate_light": "#FFB774",
+    "crate_dark": "#B85A22",
+    "stripe": "#2B2440",
+    "pod": "#3FB7C9",
+    "pod_light": "#8BE6F0",
+    "pod_dark": "#227A8C",
+    "pod_glow": "#E9FFB0",
+    "rock": "#8C7B96",
+    "rock_light": "#B7A6C0",
+    "rock_dark": "#5E5068",
+    "rock_deep": "#3F3448",
+    "crystal": "#6FE3FF",
+    "crystal_light": "#D2F7FF",
+    "crystal_dark": "#2E8FC2",
+    "star": "#FFE45C",
+    "star_dark": "#E0A416",
+    "pad_ring": "#4A4F78",
+    "pad_ring_light": "#7C83B5",
+    "pad_pink": "#FF5AD9",
+    "pad_pink_light": "#FFC2F2",
+    "pad_cyan": "#4CEFFF",
+    "pad_cyan_light": "#C4FAFF",
+    "gold": "#F2C14E",
+    "gold_light": "#FFE7A0",
+    "gold_dark": "#B8862A",
+    "panel": "#3E63D6",
+    "panel_light": "#8FB0FF",
+    "panel_dark": "#22389A",
+    "meteor": "#9C6A4A",
+    "meteor_light": "#C99470",
+    "meteor_dark": "#5E3A28",
+    "fire": "#FF8C1A",
+    "fire_core": "#FFE07A",
+    "hole": "#141433",
+    "hole_star": "#FFFFFF",
+}
+EDGE_THEMES["space"] = {"cap": rgba("#5A5F96"), "face": rgba("#3B3F6E"),
+                        "seam": rgba("#262A4E"), "shine": rgba("#6C72AC"),
+                        "lip": rgba("#2E3260"), "cap_seam": rgba("#474C82")}
+
+
+def draw_space_floor(base, seed):
+    """Station deck: lavender steel plates, seams on two sides so they tile, a few rivets and scuffs."""
+    img = Image.new("RGBA", (HI, HI), rgba(base))
+    rnd = random.Random(seed)
+    blot, bd = mask((HI, HI))
+    for _ in range(4):
+        x, y, r = rnd.randint(16, 112), rnd.randint(16, 112), rnd.randint(10, 18)
+        bd.ellipse((x - r, y - r * 0.6, x + r, y + r * 0.6), fill=255)
+    paint(img, soft(blot, 7), SPACE["deck_light"], 40)
+    d = ImageDraw.Draw(img)
+    d.line((0, 1, HI, 1), fill=rgba(SPACE["deck_seam"]), width=3)
+    d.line((1, 0, 1, HI), fill=rgba(SPACE["deck_seam"]), width=3)
+    d.line((0, 5, HI, 5), fill=rgba(SPACE["deck_light"]), width=2)
+    d.line((5, 0, 5, HI), fill=rgba(SPACE["deck_light"]), width=2)
+    for (x, y) in ((14, 14), (114, 14), (14, 114), (114, 114)):
+        d.ellipse((x - 3, y - 3, x + 3, y + 3), fill=rgba(SPACE["rivet"]))
+        d.ellipse((x - 2, y - 3, x + 1, y), fill=rgba(SPACE["deck_light"]))
+    for _ in range(3):
+        x, y = rnd.randint(24, 104), rnd.randint(24, 104)
+        d.line((x, y, x + rnd.randint(6, 14), y + rnd.randint(-3, 3)), fill=rgba(SPACE["deck_seam"], 120), width=2)
+    return down(img)
+
+
+def space_edge_deco(img, side):
+    """Hull lights: little round lamps along the rim, yellow and cyan."""
+    d = ImageDraw.Draw(img)
+    if side == "top":
+        spots = ((32, 100, "#FFD93D"), (96, 100, "#4CEFFF"))
+    elif side in ("bottom", "bottom_left"):
+        spots = ((32, 14, "#4CEFFF"), (96, 14, "#FFD93D")) if side == "bottom" else ((40, 14, "#FFD93D"),)
+    elif side == "left":
+        spots = ((60, 32, "#FFD93D"), (60, 96, "#4CEFFF"))
+    else:
+        spots = ((60, 100, "#4CEFFF"),)
+    for (x, y, col) in spots:
+        d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=rgba(PAL["ink"]))
+        d.ellipse((x - 6, y - 6, x + 6, y + 6), fill=rgba(col))
+        d.ellipse((x - 4, y - 5, x, y - 1), fill=rgba("#FFFFFF"))
+
+
+def draw_space_edge(side):
+    if side.endswith("right"):
+        return draw_space_edge(side.replace("right", "left")).transpose(Image.FLIP_LEFT_RIGHT)
+    img = draw_edge(side, "space").resize((HI, HI), Image.LANCZOS)
+    space_edge_deco(img, side)
+    return down(img)
+
+
+def draw_cargo_crate():
+    """Breakable cargo crate: orange box with a dark hazard band and corner brackets."""
+    img = new()
+    body, top = block_masks()
+    paint(img, dilate(body, OUTLINE), PAL["ink"])
+    paint(img, body, SPACE["crate"])
+    paint(img, top, SPACE["crate_light"])
+    band, bd = mask((HI, HI))
+    bd.rectangle((0, 70, HI, 92), fill=255)
+    band = inter(band, body)
+    paint(img, band, SPACE["stripe"])
+    stripes, sd = mask((HI, HI))
+    for x in range(-20, HI + 20, 22):
+        sd.polygon([(x, 92), (x + 10, 92), (x + 32, 70), (x + 22, 70)], fill=255)
+    paint(img, inter(stripes, band), SPACE["star"])
+    d = ImageDraw.Draw(img)
+    d.line((8, 46, 120, 46), fill=rgba(SPACE["crate_dark"]), width=3)
+    for (x0, x1) in ((10, 28), (100, 118)):
+        d.rectangle((x0, 50, x1, 66), fill=rgba(SPACE["crate_dark"]))
+        d.rectangle((x0, 96, x1, 112), fill=rgba(SPACE["crate_dark"]))
+    bottom_shade(img, body, SPACE["crate_dark"], 10, alpha=150)
+    top_highlight(img, top, "#FFFFFF", 6, alpha=100)
+    return down(img)
+
+
+def draw_supply_pod():
+    """Breakable supply pod: teal capsule box with a glowing window."""
+    img = new()
+    body, top = block_masks()
+    paint(img, dilate(body, OUTLINE), PAL["ink"])
+    paint(img, body, SPACE["pod"])
+    paint(img, top, SPACE["pod_light"])
+    win, wd = mask((HI, HI))
+    wd.rounded_rectangle((36, 62, 92, 100), radius=12, fill=255)
+    paint(img, dilate(win, 3), PAL["ink"])
+    paint(img, win, SPACE["pod_glow"])
+    top_highlight(img, win, "#FFFFFF", 8, alpha=200)
+    d = ImageDraw.Draw(img)
+    d.line((8, 46, 120, 46), fill=rgba(SPACE["pod_dark"]), width=3)
+    for x in (18, 110):
+        d.line((x, 54, x, 112), fill=rgba(SPACE["pod_dark"]), width=4)
+    bottom_shade(img, body, SPACE["pod_dark"], 10, alpha=160)
+    top_highlight(img, top, "#FFFFFF", 6, alpha=100)
+    return down(img)
+
+
+def draw_asteroid(seed, lumps):
+    """Unbreakable asteroid: a lumpy purple-grey rock pitted with little craters."""
+    img = new()
+    shadow, sh = mask((HI, HI))
+    sh.ellipse((12, 100, 116, 126), fill=255)
+    paint(img, soft(shadow, 3), "#000000", 80)
+    rock, rd = mask((HI, HI))
+    for (x0, y0, x1, y1) in lumps:
+        rd.ellipse((x0, y0, x1, y1), fill=255)
+    rock = rounded(rock, 3)
+    paint(img, dilate(rock, OUTLINE), PAL["ink"])
+    paint(img, rock, SPACE["rock"])
+    top_highlight(img, rock, SPACE["rock_light"], 22, alpha=230, blur=5)
+    bottom_shade(img, rock, SPACE["rock_dark"], 26, alpha=230, blur=5)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(seed)
+    for _ in range(4):
+        x, y, r = rnd.randint(36, 92), rnd.randint(44, 96), rnd.randint(6, 11)
+        d.ellipse((x - r, y - r * 0.75, x + r, y + r * 0.75), fill=rgba(SPACE["rock_dark"]))
+        d.ellipse((x - r + 2, y - r * 0.75 + 3, x + r - 2, y + r * 0.75), fill=rgba(SPACE["rock_deep"]))
+        d.arc((x - r, y - r * 0.75, x + r, y + r * 0.75), 20, 160, fill=rgba(SPACE["rock_light"]), width=3)
+    return down(img)
+
+
+def draw_space_crystal():
+    """Crystal cluster on a little rock: hit it and a star pops out, like the jungle's bananas."""
+    img = new()
+    shadow, sh = mask((HI, HI))
+    sh.ellipse((20, 102, 108, 124), fill=255)
+    paint(img, soft(shadow, 3), "#000000", 80)
+    base, bd = mask((HI, HI))
+    bd.ellipse((22, 84, 106, 120), fill=255)
+    paint(img, dilate(base, OUTLINE), PAL["ink"])
+    paint(img, base, SPACE["rock"])
+    top_highlight(img, base, SPACE["rock_light"], 8, alpha=220)
+    shards = (((64, 18), (80, 52), (72, 100), (54, 100), (48, 52)),
+              ((36, 44), (52, 66), (52, 102), (34, 102), (26, 68)),
+              ((94, 40), (104, 66), (96, 102), (78, 102), (80, 64)))
+    for pts in shards:
+        m, md = mask((HI, HI))
+        md.polygon(pts, fill=255)
+        paint(img, dilate(m, OUTLINE), PAL["ink"])
+        paint(img, m, SPACE["crystal"])
+        half, hd = mask((HI, HI))
+        hd.polygon([pts[0], pts[1], pts[2], ((pts[0][0] + pts[2][0]) // 2, pts[2][1])], fill=255)
+        paint(img, inter(half, m), SPACE["crystal_dark"], 170)
+        d = ImageDraw.Draw(img)
+        d.line((pts[0][0], pts[0][1] + 8, pts[4][0] + 4, pts[4][1]), fill=rgba(SPACE["crystal_light"]), width=3)
+    return down(img)
+
+
+def draw_space_star():
+    """Overlay frames (64 px each): 0 a spark, 1-3 the star grows, 4 ripe, 5 ripe with a twinkle."""
+    stages = [(5, 0.2), (9, 0.45), (13, 0.7), (16, 0.85), (19, 1.0), (19, 1.0)]
+    sheet = Image.new("RGBA", (CELL * len(stages), CELL), (0, 0, 0, 0))
+    cx, cy = 64, 34
+    for i, (r, t) in enumerate(stages):
+        img = new()
+        m, md = mask((HI, HI))
+        md.polygon(star_points(cx, cy, r, 0), fill=255)
+        paint(img, dilate(m, 3), PAL["ink"])
+        paint(img, m, mix(SPACE["crystal_light"], SPACE["star"], t))
+        bottom_shade(img, m, SPACE["star_dark"], max(2, r // 2), alpha=int(200 * t), blur=1)
+        if i == 5:
+            d = ImageDraw.Draw(img)
+            for (x, y, rr) in ((34, 22, 8), (96, 26, 7), (88, 54, 5)):
+                d.polygon([(x, y - rr), (x + rr * 0.3, y - rr * 0.3), (x + rr, y), (x + rr * 0.3, y + rr * 0.3),
+                           (x, y + rr), (x - rr * 0.3, y + rr * 0.3), (x - rr, y), (x - rr * 0.3, y - rr * 0.3)],
+                          fill=rgba("#FFFFFF"))
+        sheet.paste(down(img), (i * CELL, 0))
+    return sheet
+
+
+def draw_teleport_pad(color, light):
+    """Teleport pad, flat on the deck: a steel ring round a glowing swirl."""
+    img = new()
+    ring, rd = mask((HI, HI))
+    rd.ellipse((14, 24, 114, 112), fill=255)
+    paint(img, soft(shift(ring, 0, 5), 3), "#000000", 60)
+    paint(img, dilate(ring, OUTLINE), PAL["ink"])
+    paint(img, ring, SPACE["pad_ring"])
+    top_highlight(img, ring, SPACE["pad_ring_light"], 8, alpha=220)
+    core, cd = mask((HI, HI))
+    cd.ellipse((28, 36, 100, 100), fill=255)
+    paint(img, dilate(core, 3), PAL["ink"])
+    paint(img, core, color)
+    d = ImageDraw.Draw(img)
+    for k in range(3):
+        r = 30 - k * 9
+        d.arc((64 - r, 68 - r * 0.88, 64 + r, 68 + r * 0.88), 200 + k * 60, 340 + k * 60, fill=rgba(light), width=5)
+    d.ellipse((58, 62, 70, 74), fill=rgba("#FFFFFF"))
+    for a in range(0, 360, 60):
+        x = 64 + 44 * math.cos(math.radians(a))
+        y = 68 + 38 * math.sin(math.radians(a))
+        d.ellipse((x - 4, y - 4, x + 4, y + 4), fill=rgba(light))
+    return down(img)
+
+
+def draw_satellite():
+    """The satellite: a gold-foil box, two blue solar panels and a little dish on top."""
+    img = new()
+    for x0 in (6, 88):
+        panel, pd = mask((HI, HI))
+        pd.rectangle((x0, 44, x0 + 34, 96), fill=255)
+        paint(img, dilate(panel, OUTLINE), PAL["ink"])
+        paint(img, panel, SPACE["panel"])
+        d = ImageDraw.Draw(img)
+        for y in (61, 79):
+            d.line((x0, y, x0 + 34, y), fill=rgba(SPACE["panel_dark"]), width=3)
+        d.line((x0 + 17, 44, x0 + 17, 96), fill=rgba(SPACE["panel_dark"]), width=3)
+        d.line((x0 + 3, 48, x0 + 12, 48), fill=rgba(SPACE["panel_light"]), width=3)
+    d = ImageDraw.Draw(img)
+    d.line((38, 70, 90, 70), fill=rgba(PAL["ink"]), width=8)
+    box, bd = mask((HI, HI))
+    bd.rounded_rectangle((40, 42, 88, 104), radius=8, fill=255)
+    paint(img, dilate(box, OUTLINE), PAL["ink"])
+    paint(img, box, SPACE["gold"])
+    top_highlight(img, box, SPACE["gold_light"], 10, alpha=230)
+    bottom_shade(img, box, SPACE["gold_dark"], 12, alpha=220)
+    for y in (58, 76, 92):
+        d.line((44, y, 84, y + 4), fill=rgba(SPACE["gold_dark"]), width=2)
+    d.line((64, 42, 64, 24), fill=rgba(PAL["ink"]), width=5)
+    dish, dd = mask((HI, HI))
+    dd.pieslice((44, 2, 84, 40), 0, 180, fill=255)
+    paint(img, dilate(dish, 3), PAL["ink"])
+    paint(img, dish, "#E8ECF6")
+    d.ellipse((60, 14, 68, 22), fill=rgba("#FF5A5A"))
+    return down(img)
+
+
+def draw_meteor():
+    """Falling meteor, 48 px: a craggy brown rock in a flame halo, flying down-left."""
+    size = 96
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    glow, gd = mask((size, size))
+    gd.ellipse((10, 10, 86, 86), fill=255)
+    paint(img, soft(glow, 8), SPACE["fire"], 200)
+    paint(img, soft(erode(glow, 14), 6), SPACE["fire_core"], 200)
+    rock, rd = mask((size, size))
+    for (x0, y0, x1, y1) in ((22, 26, 70, 72), (30, 18, 66, 56), (40, 40, 76, 76)):
+        rd.ellipse((x0, y0, x1, y1), fill=255)
+    paint(img, dilate(rock, 4), PAL["ink"])
+    paint(img, rock, SPACE["meteor"])
+    top_highlight(img, rock, SPACE["meteor_light"], 12, alpha=230, blur=3)
+    bottom_shade(img, rock, SPACE["meteor_dark"], 14, alpha=230, blur=3)
+    d = ImageDraw.Draw(img)
+    for (x, y, r) in ((40, 44, 6), (58, 58, 5)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=rgba(SPACE["meteor_dark"]))
+    return img.resize((48, 48), Image.LANCZOS)
+
+
+def draw_space_crater():
+    """A meteor's crater in the deck: torn plates round a hole into space, with stars in it."""
+    img = draw_space_floor(SPACE["deck"], 61).resize((HI, HI), Image.LANCZOS)
+    rim, rd = mask((HI, HI))
+    rd.ellipse((10, 14, 118, 116), fill=255)
+    for (x, y, r) in ((16, 40, 14), (110, 52, 13), (40, 110, 12), (96, 104, 14), (60, 12, 12)):
+        rd.ellipse((x - r, y - r, x + r, y + r), fill=255)
+    paint(img, dilate(rim, OUTLINE), PAL["ink"])
+    paint(img, rim, SPACE["rock_dark"])
+    top_highlight(img, rim, SPACE["rock_light"], 10, alpha=200)
+    hole, hd = mask((HI, HI))
+    hd.ellipse((24, 28, 104, 104), fill=255)
+    paint(img, dilate(hole, 3), PAL["ink"])
+    paint(img, hole, SPACE["hole"])
+    d = ImageDraw.Draw(img)
+    for (x, y, r) in ((48, 56, 2), (78, 48, 3), (62, 82, 2), (86, 76, 2), (40, 80, 1)):
+        d.ellipse((x - r, y - r, x + r, y + r), fill=rgba(SPACE["hole_star"]))
+    d.arc((24, 28, 104, 104), 200, 340, fill=rgba("#000000", 160), width=8)
+    return down(img)
+
+
+def save_space():
+    save(draw_space_floor(SPACE["deck"], 61), "space_floor.png")
+    save(draw_space_floor(SPACE["deck_alt"], 62), "space_floor_alt.png")
+    for side in EDGE_SIDES:
+        save(draw_space_edge(side), f"space_border_{side}.png")
+    save(draw_post("space"), "space_border_post.png")
+    save(draw_cargo_crate(), "space_brick_0.png")
+    save(draw_supply_pod(), "space_brick_1.png")
+    save(draw_asteroid(71, ((14, 38, 114, 116), (22, 22, 80, 92), (54, 18, 108, 86))), "space_rock_0.png")
+    save(draw_asteroid(72, ((10, 46, 118, 114), (30, 26, 100, 96), (16, 34, 60, 80))), "space_rock_1.png")
+    save(draw_space_crystal(), "space_crystal.png")
+    save(draw_space_star(), "space_star.png")
+    save(draw_teleport_pad(SPACE["pad_pink"], SPACE["pad_pink_light"]), "space_pad_0.png")
+    save(draw_teleport_pad(SPACE["pad_cyan"], SPACE["pad_cyan_light"]), "space_pad_1.png")
+    save(draw_satellite(), "space_satellite.png")
+    save(draw_meteor(), "space_meteor.png")
+    save(draw_space_crater(), "space_crater.png")
+
+
+def build_space_preview():
+    """A Space arena as the game lays it out: pads, the satellite's lane, a crater and a warned meteor."""
+    cols, rows = 13, 11
+    img = Image.new("RGBA", (cols * CELL, rows * CELL))
+    t = {n: Image.open(OUT / f"{n}.png").convert("RGBA") for n in (
+        "space_floor", "space_floor_alt", "space_brick_0", "space_brick_1", "space_rock_0", "space_rock_1",
+        "space_crystal", "space_pad_0", "space_pad_1", "space_satellite", "space_meteor", "space_crater",
+        *(f"space_border_{s}" for s in EDGE_SIDES))}
+    star = Image.open(OUT / "space_star.png").convert("RGBA").crop((4 * CELL, 0, 5 * CELL, CELL))
+    player = Image.open(OUT / "player_red.png").convert("RGBA").crop((0, 0, CELL, CELL))
+    layout = ["#############",
+              "#...BC..CB..#",
+              "#.R.C...B.R.#",
+              "#.CP.B.C.QC.#",
+              "#.R.B...T.R.#",
+              "#.B.C...B.X.#",
+              "#.A.B...B.A.#",
+              "#.CQ.B.C.PC.#",
+              "#.R.T...B.R.#",
+              "#...CB.BC...#",
+              "#############"]
+    tiles = {"B": "space_brick_0", "C": "space_brick_1", "R": "space_rock_0", "A": "space_rock_1",
+             "T": "space_crystal", "P": "space_pad_0", "Q": "space_pad_1", "X": "space_crater"}
+    for y, line in enumerate(layout):
+        for x, ch in enumerate(line):
+            at = (x * CELL, y * CELL)
+            img.alpha_composite(t["space_floor"] if (x + y) % 2 == 0 else t["space_floor_alt"], at)
+            if ch == "#":
+                img.alpha_composite(t[f"space_border_{edge_side(x, y, cols, rows)}"], at)
+            elif ch in tiles:
+                img.alpha_composite(t[tiles[ch]], at)
+                if ch == "T":
+                    img.alpha_composite(star, at)
+    d = ImageDraw.Draw(img)
+    for y in range(1, rows - 1):
+        for k in (0.25, 0.75):
+            cy = int((y + k) * CELL)
+            d.ellipse((6 * CELL + 29, cy - 3, 6 * CELL + 35, cy + 3), fill=rgba("#FFD93D", 120))
+    img.alpha_composite(t["space_satellite"], (6 * CELL, 3 * CELL - 10))
+    tx, ty = 3 * CELL + 32, 5 * CELL + 32
+    d.ellipse((tx - 26, ty - 26, tx + 26, ty + 26), outline=rgba("#FF4D26"), width=4)
+    d.line((tx - 14, ty, tx + 14, ty), fill=rgba("#FF4D26"), width=4)
+    d.line((tx, ty - 14, tx, ty + 14), fill=rgba("#FF4D26"), width=4)
+    img.alpha_composite(t["space_meteor"], (tx + 40, ty - 110))
+    img.alpha_composite(player, (1 * CELL, 1 * CELL))
+    shown = img.crop((0, CELL // 2, cols * CELL, rows * CELL - CELL // 2))
+    return frame_arena(shown, Image.open(OUT / "space_border_post.png").convert("RGBA")).convert("RGB")
+
+
 def copy_assets():
     OUT.mkdir(parents=True, exist_ok=True)
 
@@ -3920,6 +4302,7 @@ def build_previews():
     build_pirate_preview().save(ART / "preview_pirate.png")
     build_zoo_preview().save(ART / "preview_zoo.png")
     build_reef_preview().save(ART / "preview_reef.png")
+    build_space_preview().save(ART / "preview_space.png")
 
 
 def main():
@@ -3982,6 +4365,7 @@ def main():
     save_pirate()
     save_zoo()
     save_reef()
+    save_space()
     save(draw_water("h"), "water_h.png")
     save(draw_water("v"), "water_v.png")
     save(draw_water("c"), "water_corner.png")

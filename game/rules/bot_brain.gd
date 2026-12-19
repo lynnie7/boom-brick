@@ -92,6 +92,8 @@ class Snapshot:
 	## Reef: INF when it lasts until sudden death (BotAir.planned_air).
 	var air := INF
 	var vents: Array[BotAir.Vent] = []
+	## Cells the bot never walks into: Space pads and the satellite's way.
+	var no_go: Array[Vector2i] = []
 
 	func add_enemy(enemy_id: int, enemy_position: Vector2, enemy_facing: Vector2i,
 			enemy_item := PowerUp.Kind.NONE) -> void:
@@ -821,7 +823,7 @@ func _can_stay(cell: Vector2i, enter: float) -> bool:
 
 func _is_blocked(cell: Vector2i) -> bool:
 	return _snap.grid.is_solid(cell) or _bombs.has(cell) or _mine_cells.has(cell) \
-			or _blocked_cells.has(cell)
+			or _blocked_cells.has(cell) or _snap.no_go.has(cell)
 
 
 ## Christmas: a step onto or off the ice slides on until a wall, a bomb or the ice's end.

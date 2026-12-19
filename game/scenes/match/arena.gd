@@ -4,7 +4,7 @@ extends Node2D
 enum Tile {
 	FLOOR, FLOOR_ALT, WALL, BRICK, ROCK, TREE, TREE_EMPTY, BRICK_B, BRICK_C, BRICK_D, ROCK_B, STONE,
 	BORDER_TOP, BORDER_BOTTOM, BORDER_LEFT, BORDER_RIGHT,
-	BORDER_TOP_LEFT, BORDER_TOP_RIGHT, BORDER_BOTTOM_LEFT, BORDER_BOTTOM_RIGHT, ICE, ICE_ALT,
+	BORDER_TOP_LEFT, BORDER_TOP_RIGHT, BORDER_BOTTOM_LEFT, BORDER_BOTTOM_RIGHT, ICE, ICE_ALT, CRATER,
 }
 
 const TEXTURES: Dictionary[Tile, Texture2D] = {
@@ -175,7 +175,8 @@ func _tile_for(kind: ArenaGrid.Cell, cell: Vector2i) -> Tile:
 		return XMAS_BRICKS[pick % XMAS_BRICKS.size()]
 	if _christmas and tile == Tile.ROCK:
 		return XMAS_ROCKS[pick % XMAS_ROCKS.size()]
-	var two_looks := _kind == MapGen.Kind.PIRATE or _kind == MapGen.Kind.ZOO or _kind == MapGen.Kind.REEF
+	var two_looks := _kind == MapGen.Kind.PIRATE or _kind == MapGen.Kind.ZOO or _kind == MapGen.Kind.REEF \
+			or _kind == MapGen.Kind.SPACE
 	if two_looks and tile == Tile.BRICK:
 		return TWO_LOOK_BRICKS[pick % TWO_LOOK_BRICKS.size()]
 	if two_looks and tile == Tile.ROCK:
@@ -270,6 +271,13 @@ func close_cell(cell: Vector2i) -> void:
 		_water_sprites.erase(_water_cells[cell])
 		_water_cells[cell].queue_free()
 		_water_cells.erase(cell)
+
+
+## Space: a meteor's hole, for the rest of the round.
+func make_crater(cell: Vector2i) -> void:
+	grid.set_cell(cell, ArenaGrid.Cell.CRATER)
+	_floor.set_cell(cell, Tile.CRATER, Vector2i.ZERO)
+	_burst(cell, ArenaTheme.rock_debris_color(_kind), 12)
 
 
 func show_stone(cell: Vector2i) -> void:

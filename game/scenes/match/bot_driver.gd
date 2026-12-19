@@ -77,6 +77,7 @@ func _snapshot(peer_id: int) -> BotBrain.Snapshot:
 	snap.keeper_time_left = shared.keeper_time_left
 	snap.hurry = shared.hurry
 	snap.vents = shared.vents
+	snap.no_go = shared.no_go
 	snap.air = INF
 	if not shared.vents.is_empty():
 		snap.air = BotAir.planned_air(_state.air_of(peer_id), _state.sudden_death_at - _state.round_time)
@@ -153,6 +154,11 @@ func build_shared_snapshot() -> BotBrain.Snapshot:
 		snap.hurry = _state.round_time >= _state.sudden_death_at
 		for index: int in range(_state.closed, _state.closing_order.size()):
 			snap.closing[_state.closing_order[index]] = SuddenDeath.land_time(index, _state.sudden_death_at) - _state.round_time
+	if _state.has_space:
+		snap.no_go = _match.space_system.no_go_cells()
+		for index: int in _state.meteors:
+			var cell := _state.meteors[index]
+			snap.closing[cell] = minf(snap.closing.get(cell, INF), Space.meteor_time(index) - _state.round_time)
 	return snap
 
 

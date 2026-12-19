@@ -117,10 +117,11 @@ func _close_cell(cell: Vector2i) -> void:
 	Audio.play("block_land", 0.08, _state.pan_at(ArenaGrid.cell_to_world(cell)))
 	_match.pilot_controller.push_out(cell, victims)
 	if Net.is_host():
-		_host_clear_closed_cell(cell, victims)
+		host_clear_cell(cell, victims, MatchRecord.Cause.WALL)
 
 
-func _host_clear_closed_cell(cell: Vector2i, victims: Array[int]) -> void:
+## A cell that just turned solid: its mine and power-up go, its bomb goes off, the monkeys on it die.
+func host_clear_cell(cell: Vector2i, victims: Array[int], cause: MatchRecord.Cause) -> void:
 	var mine_ids := PackedInt32Array()
 	if _state.mines.has(cell):
 		mine_ids.append(_state.mines[cell].id)
@@ -137,4 +138,4 @@ func _host_clear_closed_cell(cell: Vector2i, victims: Array[int]) -> void:
 		bomb.drifting = false
 		_match.bomb_system.host_explode([cell] as Array[Vector2i])
 	for victim: int in victims:
-		_match._rpc_player_died.rpc(victim, 0, MatchRecord.Cause.WALL, PackedInt32Array())
+		_match._rpc_player_died.rpc(victim, 0, cause, PackedInt32Array())

@@ -1,17 +1,20 @@
 class_name ArenaGrid
 extends RefCounted
 
-enum Cell { FLOOR, WALL, BRICK, ROCK, TREE, TREE_EMPTY, STONE, SEA }
+enum Cell { FLOOR, WALL, BRICK, ROCK, TREE, TREE_EMPTY, STONE, SEA, CRATER }
 
 const FLOWS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]
 
 const WIDTH := 13
 const HEIGHT := 11
 const CELL_SIZE := 64.0
+const NO_PAD := Vector2i(-1, -1)
 
 var _cells := PackedByteArray()
 var _flows := PackedByteArray()
 var _ice := PackedByteArray()
+## Space: for each teleport pad, its twin's index plus one; 0 elsewhere.
+var _pads := PackedByteArray()
 var revision := 0
 
 
@@ -22,6 +25,8 @@ func _init() -> void:
 	_flows.fill(0)
 	_ice.resize(WIDTH * HEIGHT)
 	_ice.fill(0)
+	_pads.resize(WIDTH * HEIGHT)
+	_pads.fill(0)
 
 
 func duplicate() -> ArenaGrid:
@@ -29,17 +34,19 @@ func duplicate() -> ArenaGrid:
 	copy._cells = _cells.duplicate()
 	copy._flows = _flows.duplicate()
 	copy._ice = _ice.duplicate()
+	copy._pads = _pads.duplicate()
 	return copy
 
 
 static func from_array(data: PackedByteArray) -> ArenaGrid:
 	var size := WIDTH * HEIGHT
-	if data.size() != 3 * size:
+	if data.size() != 4 * size:
 		return null
 	var grid := ArenaGrid.new()
 	grid._cells = data.slice(0, size)
 	grid._flows = data.slice(size, 2 * size)
-	grid._ice = data.slice(2 * size)
+	grid._ice = data.slice(2 * size, 3 * size)
+	grid._pads = data.slice(3 * size)
 	for value: int in grid._cells:
 		if value >= Cell.size():
 			return null
@@ -48,6 +55,10 @@ static func from_array(data: PackedByteArray) -> ArenaGrid:
 			return null
 	for value: int in grid._ice:
 		if value > 1:
+			return null
+	for index: int in size:
+		var twin := grid._pads[index] - 1
+		if twin >= size or (twin >= 0 and grid._pads[twin] != index + 1):
 			return null
 	return grid
 
@@ -107,7 +118,7 @@ func is_indestructible(cell: Vector2i) -> bool:
 
 
 static func lets_flame_through(kind: Cell) -> bool:
-	return kind == Cell.FLOOR or kind == Cell.SEA
+	return kind == Cell.FLOOR or kind == Cell.SEA or kind == Cell.CRATER
 
 
 func flow(cell: Vector2i) -> Vector2i:
@@ -140,9 +151,28 @@ func has_ice() -> bool:
 	return _ice.has(1)
 
 
+func set_pads(first: Vector2i, second: Vector2i) -> void:
+	if is_inside(first) and is_inside(second) and first != second:
+		_pads[first.y * WIDTH + first.x] = second.y * WIDTH + second.x + 1
+		_pads[second.y * WIDTH + second.x] = first.y * WIDTH + first.x + 1
+		revision += 1
+
+
+## The twin of the teleport pad on cell, or NO_PAD.
+func pad_exit(cell: Vector2i) -> Vector2i:
+	if not is_inside(cell) or _pads[cell.y * WIDTH + cell.x] == 0:
+		return NO_PAD
+	var twin := _pads[cell.y * WIDTH + cell.x] - 1
+	return Vector2i(twin % WIDTH, twin / WIDTH)
+
+
+func has_pads() -> bool:
+	return _pads.count(0) != _pads.size()
+
+
 func count(kind: Cell) -> int:
 	return _cells.count(kind)
 
 
 func to_array() -> PackedByteArray:
-	return _cells + _flows + _ice
+	return _cells + _flows + _ice + _pads

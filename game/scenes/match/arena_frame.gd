@@ -18,6 +18,7 @@ const XMAS_POST := preload("res://assets/sprites/xmas_border_post.png")
 const PIRATE_POST := preload("res://assets/sprites/pirate_border_post.png")
 const ZOO_POST := preload("res://assets/sprites/zoo_border_post.png")
 const REEF_POST := preload("res://assets/sprites/reef_border_post.png")
+const SPACE_POST := preload("res://assets/sprites/space_border_post.png")
 
 @export var layer := Layer.FRONT
 
@@ -46,6 +47,8 @@ func set_map(map_kind: MapGen.Kind) -> void:
 			_post = ZOO_POST
 		MapGen.Kind.REEF:
 			_post = REEF_POST
+		MapGen.Kind.SPACE:
+			_post = SPACE_POST
 		_:
 			_post = POST
 	queue_redraw()

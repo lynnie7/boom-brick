@@ -1,0 +1,109 @@
+name: Space test APK
+
+# Every push to the Space branch builds a debug APK ("Boom Brick Space", its own app id, so it installs
+# beside the official apps) and puts it on the "space-test" pre-release, ready to download on a phone.
+on:
+  push:
+    branches: ["claude/kind-mccarthy-gz82ik"]
+  workflow_dispatch:
+
+concurrency:
+  group: space-test
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history and tags: tools/version.sh needs them
+
+      - name: Install Godot
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -d "$RUNNER_TEMP/godot" && rm godot.zip
+          mkdir -p "$HOME/bin"
+          ln -s "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/bin/godot"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Cache export templates
+        id: templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-templates-${{ env.GODOT_VERSION }}
+
+      - name: Install export templates
+        if: steps.templates.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 --retry-all-errors -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz -d "$RUNNER_TEMP/tpz" && rm templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates
+          mv "$RUNNER_TEMP/tpz/templates" ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # The same key every build, so a new APK installs over the last one. Lost from the cache
+      # (a week unused), a new key is made and the phone must uninstall the test app once.
+      - name: Cache signing key
+        id: keystore
+        uses: actions/cache@v6
+        with:
+          path: ~/.android/space-test.keystore
+          key: space-test-keystore-v1
+
+      - name: Make signing key
+        if: steps.keystore.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -keystore ~/.android/space-test.keystore -storepass android -alias androiddebugkey \
+            -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null
+
+      - name: Set up Android SDK for Godot
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.1.0" "platform-tools" >/dev/null
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-${GODOT_VERSION%.*}.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/space-test.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          sed -i 's/^ *//' ~/.config/godot/editor_settings-${GODOT_VERSION%.*}.tres
+
+      - name: Import project
+        run: godot --headless --path game --import
+
+      - name: Build
+        run: |
+          NET_VERSION=space-dev tools/build.sh Android debug
+          mkdir -p dist
+          cp builds/android/boom-brick.apk dist/boom-brick-space.apk
+          echo "VERSION=$(tools/version.sh)" >> "$GITHUB_ENV"
+
+      - name: Publish on the space-test pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Test build of the Space map, version $VERSION. On your phone: download boom-brick-space.apk below, open it and allow the install."
+          if gh release view space-test >/dev/null 2>&1; then
+            gh release edit space-test --notes "$notes"
+          else
+            gh release create space-test --prerelease --target "$GITHUB_SHA" --title "Space map test build" --notes "$notes"
+          fi
+          gh release upload space-test dist/boom-brick-space.apk --clobber

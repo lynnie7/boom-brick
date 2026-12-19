@@ -44,6 +44,7 @@ const CAUSE_NAMES: Dictionary[MatchRecord.Cause, String] = {
 	MatchRecord.Cause.WALL: "walls",
 	MatchRecord.Cause.DROWN: "sea",
 	MatchRecord.Cause.TRAP: "trap",
+	MatchRecord.Cause.METEOR: "meteor",
 }
 const CAUSE_ICONS: Dictionary[MatchRecord.Cause, Texture2D] = {
 	MatchRecord.Cause.BOMB: preload("res://assets/sprites/bomb.png"),
@@ -53,6 +54,7 @@ const CAUSE_ICONS: Dictionary[MatchRecord.Cause, Texture2D] = {
 	MatchRecord.Cause.CANNON: preload("res://assets/sprites/pirate_cannon.png"),
 	MatchRecord.Cause.WALL: preload("res://assets/sprites/stone_block.png"),
 	MatchRecord.Cause.DROWN: preload("res://assets/sprites/reef_bubble.png"),
+	MatchRecord.Cause.METEOR: preload("res://assets/sprites/space_meteor.png"),
 }
 
 var _target_score := 3

@@ -131,7 +131,11 @@ func _is_gap(grid: ArenaGrid, cell: Vector2i) -> bool:
 
 func test_gaps() -> void:
 	for kind: MapGen.Kind in MapGen.Kind.values():
-		var kept := MapGen.reef_open_cells() if kind == MapGen.Kind.REEF else ([] as Array[Vector2i])
+		var kept: Array[Vector2i] = []
+		if kind == MapGen.Kind.REEF:
+			kept = MapGen.reef_open_cells()
+		elif kind == MapGen.Kind.SPACE:
+			kept = MapGen.space_open_cells()
 		_check_gaps(_maps(kind), Tuning.MAP_GAPS[kind], kept)
 
 

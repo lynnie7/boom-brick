@@ -23,6 +23,7 @@ var hazard_system: HazardSystem
 var presence_system: PresenceSystem
 var power_up_system: PowerUpSystem
 var oxygen_system: OxygenSystem
+var space_system: SpaceSystem
 var trap_system: TrapSystem
 var map_maker: MapMaker
 
@@ -68,6 +69,7 @@ func _init() -> void:
 	presence_system = PresenceSystem.new(self, _state, _clock)
 	power_up_system = PowerUpSystem.new(self, _state)
 	oxygen_system = OxygenSystem.new(self, _state)
+	space_system = SpaceSystem.new(self, _state)
 	trap_system = TrapSystem.new(self, _state)
 	map_maker = MapMaker.new(_state)
 	_freeze = EndFreeze.new(_state)
@@ -100,6 +102,7 @@ func _ready() -> void:
 	_state.is_solid = Movement.solid_check(_arena.grid, _state.bombs)
 	var cannons := hazard_system.add_view(_world, _arena, _closing)
 	var zoo := keeper_system.add_view(_world, cannons)
+	space_system.add_view(_world, _arena)
 	oxygen_system.add_views(_world, zoo)
 	if DevFlags.has("fast-rounds"):
 		_pace = Tuning.FAST_ROUNDS_PACE
@@ -173,6 +176,7 @@ func _tick(delta: float) -> void:
 		hazard_system.advance(delta)
 		keeper_system.advance()
 		oxygen_system.advance(delta)
+		space_system.advance(delta)
 		if Net.is_host():
 			bot_driver.drive_bots(delta)
 		pilot_controller.drift(delta)
@@ -277,9 +281,11 @@ func _rpc_start_round(round_number: int, map_kind: int, grid_data: PackedByteArr
 	_state.has_cannons = _map_kind == MapGen.Kind.PIRATE
 	_state.has_keeper = _map_kind == MapGen.Kind.ZOO
 	_state.has_reef = _map_kind == MapGen.Kind.REEF
+	_state.has_space = _map_kind == MapGen.Kind.SPACE
 	keeper_system.reset_round()
 	oxygen_system.reset_round()
-	_state.is_solid = Movement.solid_check(grid, _state.bombs)
+	space_system.reset_round()
+	_state.is_solid = _state.solid_check(grid)
 	hazard_system.reset_round(round_seconds, SuddenDeath.closing_order(final_area, closing[2], closing[3] == 1))
 	Audio.set_music_speed(1.0)
 	Audio.play_music(MapGen.NAMES[_map_kind].to_lower())
@@ -474,6 +480,7 @@ func _rpc_round_over(round_number: int, winners: PackedInt32Array, scores: Dicti
 	hazard_system.stop()
 	keeper_system.stop()
 	oxygen_system.stop()
+	space_system.stop()
 	_scores.assign(scores)
 	_hud.set_scores(_scores)
 	var names := PackedStringArray()
@@ -482,6 +489,8 @@ func _rpc_round_over(round_number: int, winners: PackedInt32Array, scores: Dicti
 	var text := "Draw!"
 	if names.size() == 1 and _state.has_keeper and not match_over:
 		text = "%s is the star of the zoo!" % names[0]
+	elif names.size() == 1 and _state.has_space and not match_over:
+		text = "%s rules the galaxy!" % names[0]
 	elif names.size() == 1:
 		text = "%s wins the %s!" % [names[0], "match" if match_over else "round"]
 	elif names.size() > 1:
@@ -632,6 +641,12 @@ func _rpc_gasp(round_number: int, peer_id: int, on: bool) -> void:
 func _rpc_keeper_visit(round_number: int, visit: int, mood: int, post: Vector2i, cells: PackedInt32Array) -> void:
 	if round_number == _state.round_number:
 		keeper_system.apply_visit(visit, mood, post, cells)
+
+
+@rpc("authority", "call_local", "reliable")
+func _rpc_meteor(round_number: int, index: int, cell: Vector2i) -> void:
+	if round_number == _state.round_number:
+		space_system.apply_meteor(index, cell)
 
 
 @rpc("authority", "call_local", "reliable")

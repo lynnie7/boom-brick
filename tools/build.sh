@@ -23,11 +23,12 @@ fi
 # The version comes from git (tools/version.sh). It ships as res://version.txt, which Net compares
 # on join; the Android version name and code and the Windows file version (numbers only) are
 # stamped into the presets for this export only.
-# Debug builds join as "dev", like editor runs, so every test copy can play together.
+# Debug builds join as "dev", like editor runs, so every test copy can play together
+# (NET_VERSION overrides it, so a test build of another variant only meets its own copies).
 version="$("$root/tools/version.sh")"
 code="$("$root/tools/version.sh" code)"
 net_version="$version"
-[[ "$mode" == release ]] || net_version="dev"
+[[ "$mode" == release ]] || net_version="${NET_VERSION:-dev}"
 presets="$root/game/export_presets.cfg"
 backup="$(mktemp)"
 cp "$presets" "$backup"

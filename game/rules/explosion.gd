@@ -89,7 +89,7 @@ static func compute(
 			for direction: Vector2i in DIRECTIONS:
 				var previous := origin
 				for step: int in range(1, reach + 1):
-					var cell := origin + direction * step
+					var cell := previous + direction
 					var kind := grid.get_cell(cell)
 					# The rock stays; the flame burns on behind it (the arena draws the rock on top).
 					var flown_over := over_rocks and kind == ArenaGrid.Cell.ROCK
@@ -113,6 +113,22 @@ static func compute(
 							queued[cell] = true
 							next_wave.append(cell)
 							result.set_off_by[cell] = origin
+						break
+					# Space: a flame entering a teleport pad comes out of its twin and runs on the same way.
+					var exit := grid.pad_exit(cell)
+					if exit == ArenaGrid.NO_PAD or kind != ArenaGrid.Cell.FLOOR \
+							or grid.get_cell(exit) != ArenaGrid.Cell.FLOOR:
+						continue
+					if not links.has(exit):
+						links[exit] = 0
+					if with_flames:
+						_credit(result.sources, reached, exit, origin, Vector2i(wave_index, step))
+					previous = exit
+					if bombs.has(exit) and not exploded.has(exit):
+						if not queued.has(exit):
+							queued[exit] = true
+							next_wave.append(exit)
+							result.set_off_by[exit] = origin
 						break
 		for cell: Vector2i in next_wave:
 			exploded[cell] = true

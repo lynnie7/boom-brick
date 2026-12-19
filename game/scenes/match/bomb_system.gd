@@ -80,7 +80,7 @@ func host_explode(triggered: Array[Vector2i], extra: Dictionary[Vector2i, int] =
 		ranges[cell] = maxi(ranges.get(cell, 0), _state.mines[cell].flame_range)
 	for cell: Vector2i in extra:
 		ranges[cell] = maxi(ranges.get(cell, 0), extra[cell])
-	var result := Explosion.compute(_state.arena.grid, ranges, triggered)
+	var result := Explosion.compute(_state.blast_grid(), ranges, triggered)
 	# Power-ups burn where they are drawn: a drifting one is keyed on the cell it is heading to.
 	for cell: Vector2i in _state.power_ups:
 		if result.has_flame(_state.power_ups[cell].drawn_cell()):

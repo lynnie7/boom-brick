@@ -456,6 +456,35 @@ def ui_error():
     return out
 
 
+def teleport():
+    """Teleport pad: a bright sci-fi zip that rises, with a shimmer on top."""
+    d = 0.45
+    freq = sweep(300, 2400, d)
+    zap = osc(freq, shape="sine") * adsr(d, 0.01, 0.2, 0.24)
+    wobble = osc(freq * 1.5 + 40 * osc(30, d)) * adsr(d, 0.02, 0.15, 0.28) * 0.35
+    shimmer = svf(noise(d, 7001), sweep(2000, 6000, d), 6.0) * adsr(d, 0.05, 0.15, 0.25) * 0.25
+    return zap + wobble + shimmer
+
+
+def meteor_fall():
+    """A meteor is coming: a long falling whistle over a growing rumble, about the warning length."""
+    d = 1.9
+    freq = sweep(1600, 300, d)
+    whistle = osc(freq) * adsr(d, 0.25, 1.4, 0.25) * 0.5
+    air = svf(noise(d, 7002), freq, 3.0) * adsr(d, 0.3, 1.3, 0.3) * 0.5
+    rumble = svf(noise(d, 7003), 180, 0.8, "lp") * np.linspace(0.0, 1.0, int(d * SR)) * 0.9
+    return whistle + air + rumble
+
+
+def meteor_hit():
+    """A meteor lands: a deep boom with a crunch of torn metal."""
+    d = 1.0
+    sub = osc(sweep(80, 30, d)) * decay(d, 0.28, 0.002)
+    body = svf(noise(d, 7004), sweep(2200, 140, d), 0.9, "lp") * decay(d, 0.2, 0.002)
+    clang = bell(note("A2"), d, 0.18, ((1.0, 0.6), (2.7, 0.4), (5.1, 0.2))) * 0.5
+    return soft_clip(1.2 * sub + body + clang, 1.6)
+
+
 # name: (builder, category, trim dB)
 def cannon(seed):
     """Pirate cannon: a deep boom with a hard crack and a short smoky tail."""
@@ -620,6 +649,9 @@ SOUNDS = {
     "vent_rumble": (vent_rumble, "soft", 2.0),
     "gasp": (gasp, "fx", 0.0),
     "drown": (drown, "hit", -2.0),
+    "teleport": (teleport, "fx", 0.0),
+    "meteor_fall": (meteor_fall, "soft", 2.0),
+    "meteor_hit": (meteor_hit, "boom", 0.0),
     "block_land_1": (lambda: block_land(4001, 1.0), "fx", 0.0),
     "block_land_2": (lambda: block_land(4002, 0.9), "fx", 0.0),
     "block_land_3": (lambda: block_land(4003, 1.1), "fx", 0.0),

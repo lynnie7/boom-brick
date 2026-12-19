@@ -81,6 +81,7 @@ run_test net env PORT="$port" "$root/tools/net_smoke_test.sh"
 run_test match env PORT=$((port + 40)) ROUND=5 MAX_ROUNDS=2 "$root/tools/match_smoke_test.sh" 2 2
 run_test solo env PORT=$((port + 50)) MAX_ROUNDS=1 "$root/tools/match_smoke_test.sh" 0 1
 run_test reef env PORT=$((port + 70)) MAP=Reef ROUND=24 MAX_ROUNDS=1 "$root/tools/match_smoke_test.sh" 1 1
+run_test space env PORT=$((port + 80)) MAP=Space ROUND=24 MAX_ROUNDS=1 "$root/tools/match_smoke_test.sh" 1 1
 failed=0
 for test in "${tests[@]}"; do
 	name="${test%%:*}"
