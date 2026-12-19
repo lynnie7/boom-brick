@@ -134,8 +134,6 @@ func test_gaps() -> void:
 		var kept: Array[Vector2i] = []
 		if kind == MapGen.Kind.REEF:
 			kept = MapGen.reef_open_cells()
-		elif kind == MapGen.Kind.SPACE:
-			kept = MapGen.space_open_cells()
 		_check_gaps(_maps(kind), Tuning.MAP_GAPS[kind], kept)
 
 
@@ -143,7 +141,8 @@ func _check_gaps(maps: Dictionary[String, ArenaGrid], gaps: Vector2, kept: Array
 	for label: String in maps:
 		var grid := maps[label]
 		var dry := MapGen.inner_cells().filter(func(cell: Vector2i) -> bool:
-			return _is_gap(grid, cell) and not ArenaGrid.spawn_safe_cells().has(cell) and not kept.has(cell))
+			return _is_gap(grid, cell) and not ArenaGrid.spawn_safe_cells().has(cell) and not kept.has(cell) \
+					and not (grid.has_pads() and MapGen.space_open_cells(grid.layout).has(cell)))
 		var total := dry.size() + grid.count(BRICK)
 		var thawed := Tuning.ICE_THAWED_ROCKS if grid.has_ice() else 0
 		check(dry.size() >= floori(gaps.x * total) and dry.size() <= ceili(gaps.y * total) + thawed,

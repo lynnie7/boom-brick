@@ -142,9 +142,9 @@ static func reef_open_cells() -> Array[Vector2i]:
 	return result
 
 
-## Space: the satellite's lane and the pads stay bare, bricks included.
-static func space_open_cells() -> Array[Vector2i]:
-	return Space.lane_cells() + Space.PADS
+## Space: the satellites' lanes and the pads stay bare, bricks included.
+static func space_open_cells(layout: int) -> Array[Vector2i]:
+	return Space.lane_cells(layout) + Space.pads(layout)
 
 
 static func rock_free_cells() -> Array[Vector2i]:
@@ -182,6 +182,7 @@ static func _ground(kind: Kind, rng: RandomNumberGenerator) -> ArenaGrid:
 				if not BRIDGE_COLUMNS.has(x):
 					grid.set_cell(Vector2i(x, SEA_ROW), ArenaGrid.Cell.SEA)
 		Kind.SPACE:
+			grid.layout = rng.randi_range(0, Space.layout_count() - 1)
 			Space.add_pads(grid)
 	_add_trees(grid, kind, rng)
 	return grid
@@ -214,9 +215,10 @@ static func _add_ice(grid: ArenaGrid, rng: RandomNumberGenerator) -> void:
 
 
 static func _add_trees(grid: ArenaGrid, kind: Kind, rng: RandomNumberGenerator) -> void:
+	var kept := _kept_open(grid, kind)
 	var spots := inner_cells().filter(func(cell: Vector2i) -> bool:
 		return is_dry_floor(grid, cell) and (RIVER_RECT.has_point(cell) if kind == Kind.RIVER else not _is_near_start(cell)) \
-				and not _kept_open(kind).has(cell))
+				and not kept.has(cell))
 	shuffle(spots, rng)
 	var luck := rng.randf()
 	var trees := 0 if luck < Tuning.NO_TREE_CHANCE else 2 if luck < Tuning.NO_TREE_CHANCE + Tuning.TWO_TREES_CHANCE else 1
@@ -230,14 +232,14 @@ static func _add_trees(grid: ArenaGrid, kind: Kind, rng: RandomNumberGenerator) 
 			grid.set_cell(spot, ArenaGrid.Cell.FLOOR)
 
 
-static func _kept_open(kind: Kind) -> Array[Vector2i]:
+static func _kept_open(grid: ArenaGrid, kind: Kind) -> Array[Vector2i]:
 	match kind:
 		Kind.PIRATE:
 			return pirate_open_cells()
 		Kind.REEF:
 			return reef_open_cells()
 		Kind.SPACE:
-			return space_open_cells()
+			return space_open_cells(grid.layout)
 	return []
 
 
@@ -249,7 +251,7 @@ static func _is_near_start(cell: Vector2i) -> bool:
 
 ## Rocks go where the map is still open, until only corridors are left.
 static func _add_walls(grid: ArenaGrid, kind: Kind, rng: RandomNumberGenerator) -> void:
-	var banned := rock_free_cells() + _kept_open(kind)
+	var banned := rock_free_cells() + _kept_open(grid, kind)
 	var candidates := inner_cells()
 	shuffle(candidates, rng)
 	for cell: Vector2i in candidates:
@@ -327,7 +329,7 @@ static func _thaw_rocks(grid: ArenaGrid, rng: RandomNumberGenerator) -> Array[Ve
 static func _add_bricks(grid: ArenaGrid, kind: Kind, rng: RandomNumberGenerator, kept_empty: Array[Vector2i] = []) -> void:
 	var starts := ArenaGrid.spawn_safe_cells()
 	if kind == Kind.REEF or kind == Kind.SPACE:
-		starts.append_array(_kept_open(kind))
+		starts.append_array(_kept_open(grid, kind))
 	var cells := inner_cells().filter(func(cell: Vector2i) -> bool:
 		return _can_build(grid, cell) and not starts.has(cell) and not kept_empty.has(cell))
 	shuffle(cells, rng)

@@ -1,6 +1,6 @@
 class_name SpaceSystem
 extends RefCounted
-## Space, on the round clock. Every phone moves the satellite, shoves and teleports the monkeys it drives,
+## Space, on the round clock. Every phone moves the satellites, shoves and teleports the monkeys it drives,
 ## and lands the meteors the host announced; only the host picks meteor cells and kills.
 
 const PAD_REACH := 0.25 * ArenaGrid.CELL_SIZE
@@ -39,7 +39,8 @@ func advance(delta: float) -> void:
 	if not _state.has_space:
 		return
 	var flying := Space.satellite_flies(_state.round_time, _state.sudden_death_at)
-	_state.satellite_cells.assign(Space.satellite_cells(_state.round_time) if flying else [])
+	var layout := _state.arena.grid.layout
+	_state.satellite_cells.assign(Space.satellite_cells(layout, _state.round_time) if flying else [])
 	if _state.phase == MatchState.Phase.PLAYING:
 		if flying:
 			_shove(delta)
@@ -50,11 +51,12 @@ func advance(delta: float) -> void:
 	_view.advance(_state.round_time, _state.sudden_death_at)
 
 
-## Bots: pads are not for them, and they keep out of the satellite's way.
+## Bots: pads are not for them, and they keep out of the satellites' way.
 func no_go_cells() -> Array[Vector2i]:
-	var result: Array[Vector2i] = Space.PADS.duplicate()
+	var layout := _state.arena.grid.layout
+	var result := Space.pads(layout)
 	if Space.satellite_flies(_state.round_time, _state.sudden_death_at):
-		result.append_array(Space.satellite_sweep(_state.round_time, SWEEP_AHEAD))
+		result.append_array(Space.satellite_sweep(layout, _state.round_time, SWEEP_AHEAD))
 	return result
 
 
@@ -69,18 +71,19 @@ func apply_meteor(index: int, cell: Vector2i) -> void:
 
 
 func _shove(delta: float) -> void:
-	var satellite := Space.satellite_position(_state.round_time)
-	var heading := Space.satellite_heading(_state.round_time)
 	var is_solid := Movement.solid_check(_state.arena.grid, _state.bombs)
-	for peer_id: int in _state.pilots:
-		var player: Player = _state.players.get(peer_id)
-		if player == null or not player.alive:
-			continue
-		var pilot := _state.pilots[peer_id]
-		var pushed := Space.push(player.position, satellite, heading, delta, is_solid, pilot.ignored)
-		if pushed != player.position:
-			pilot.ignored = Movement.still_overlapping(pushed, pilot.ignored)
-			player.set_local_state(pushed, player.facing)
+	for lane: Space.Lane in Space.lanes(_state.arena.grid.layout):
+		var satellite := lane.position(_state.round_time)
+		var heading := lane.heading(_state.round_time)
+		for peer_id: int in _state.pilots:
+			var player: Player = _state.players.get(peer_id)
+			if player == null or not player.alive:
+				continue
+			var pilot := _state.pilots[peer_id]
+			var pushed := Space.push(player.position, satellite, heading, delta, is_solid, pilot.ignored)
+			if pushed != player.position:
+				pilot.ignored = Movement.still_overlapping(pushed, pilot.ignored)
+				player.set_local_state(pushed, player.facing)
 
 
 func _teleport() -> void:

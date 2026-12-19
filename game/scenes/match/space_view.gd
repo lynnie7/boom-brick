@@ -1,6 +1,6 @@
 class_name SpaceView
 extends Node2D
-## Space: the glowing teleport pads (one colour per pair), the satellite's dotted lane and the satellite itself,
+## Space: the glowing teleport pads (one colour per pair), the satellites' dotted lanes and the satellites,
 ## meteor warnings (a pulsing target, then the falling rock) and the flashes of teleports and impacts.
 
 const PAD_TEXTURES: Array[Texture2D] = [
@@ -43,7 +43,7 @@ var _time := 0.0
 var _sudden_death_at := INF
 var _anim := 0.0
 var _running := false
-var _satellite := Sprite2D.new()
+var _satellites: Array[Sprite2D] = []
 var _sky := Node2D.new()
 var _flashes: Array[Flash] = []
 var _last_positions: Dictionary[int, Vector2] = {}
@@ -57,9 +57,12 @@ class Flash:
 
 
 func _ready() -> void:
-	_satellite.texture = SATELLITE_TEXTURE
-	_satellite.z_index = 1
-	add_child(_satellite)
+	for _index: int in Space.max_satellites():
+		var satellite := Sprite2D.new()
+		satellite.texture = SATELLITE_TEXTURE
+		satellite.z_index = 1
+		add_child(satellite)
+		_satellites.append(satellite)
 	_sky.z_index = 1
 	_sky.draw.connect(_draw_sky)
 	add_child(_sky)
@@ -130,22 +133,29 @@ func _spot_teleports() -> void:
 		var from := ArenaGrid.world_to_cell(before)
 		var to := ArenaGrid.world_to_cell(player.position)
 		if _state.arena.grid.pad_exit(from) == to:
-			var color := PAD_COLORS[Space.pair_of(from)]
+			var color := PAD_COLORS[Space.pair_of(_state.arena.grid.layout, from)]
 			_flash(ArenaGrid.cell_to_world(from), color)
 			_flash(ArenaGrid.cell_to_world(to), color)
 			Audio.play("teleport", 0.05, _state.pan_at(player.position))
 
 
 func _place_satellite() -> void:
+	var lanes: Array[Space.Lane] = []
+	if _state != null and _state.arena != null:
+		lanes = Space.lanes(_state.arena.grid.layout)
 	var gone := _time - _sudden_death_at
-	_satellite.visible = visible and gone < FLY_OFF_TIME
-	var bob := sin(_anim * TAU * SATELLITE_BOB_HZ) * SATELLITE_BOB
 	var lift := 0.0
 	if gone > 0.0:
 		lift = FLY_OFF_HEIGHT * pow(gone / FLY_OFF_TIME, 2.0)
-	_satellite.position = Space.satellite_position(minf(_time, _sudden_death_at)) + SATELLITE_LIFT \
-			+ Vector2(0.0, bob - lift)
-	_satellite.modulate.a = clampf(1.0 - gone / FLY_OFF_TIME, 0.0, 1.0)
+	for index: int in _satellites.size():
+		var satellite := _satellites[index]
+		satellite.visible = visible and gone < FLY_OFF_TIME and index < lanes.size()
+		if not satellite.visible:
+			continue
+		var bob := sin(_anim * TAU * SATELLITE_BOB_HZ + index * PI) * SATELLITE_BOB
+		satellite.position = lanes[index].position(minf(_time, _sudden_death_at)) + SATELLITE_LIFT \
+				+ Vector2(0.0, bob - lift)
+		satellite.modulate.a = clampf(1.0 - gone / FLY_OFF_TIME, 0.0, 1.0)
 
 
 func _draw() -> void:
@@ -153,18 +163,11 @@ func _draw() -> void:
 		return
 	var grid := _state.arena.grid
 	if Space.satellite_flies(_time, _sudden_death_at):
-		for cell: Vector2i in Space.lane_cells():
-			if grid.get_cell(cell) != ArenaGrid.Cell.FLOOR:
-				continue
-			for dot: int in LANE_DOTS_PER_CELL:
-				var at := ArenaGrid.cell_to_world(cell) + Vector2(0.0, (dot + 0.5) / LANE_DOTS_PER_CELL - 0.5) * ArenaGrid.CELL_SIZE
-				draw_circle(at, LANE_DOT_RADIUS, LANE_DOT_COLOR)
-		var shadow := Space.satellite_position(_time) + Vector2(0.0, ArenaGrid.CELL_SIZE * 0.3)
-		draw_set_transform(shadow, 0.0, Vector2(1.0, SHADOW_SIZE.y / SHADOW_SIZE.x))
-		draw_circle(Vector2.ZERO, SHADOW_SIZE.x / 2.0, SHADOW_COLOR)
-		draw_set_transform(Vector2.ZERO)
-	for index: int in Space.PADS.size():
-		var cell := Space.PADS[index]
+		for lane: Space.Lane in Space.lanes(grid.layout):
+			_draw_lane(lane, grid)
+	var pads := Space.pads(grid.layout)
+	for index: int in pads.size():
+		var cell := pads[index]
 		if grid.get_cell(cell) != ArenaGrid.Cell.FLOOR:
 			continue
 		var centre := ArenaGrid.cell_to_world(cell)
@@ -181,6 +184,20 @@ func _draw() -> void:
 		var arm := TARGET_RADIUS * 0.55
 		draw_line(centre - Vector2(arm, 0.0), centre + Vector2(arm, 0.0), Color(TARGET_COLOR, 0.8), TARGET_WIDTH)
 		draw_line(centre - Vector2(0.0, arm), centre + Vector2(0.0, arm), Color(TARGET_COLOR, 0.8), TARGET_WIDTH)
+
+
+func _draw_lane(lane: Space.Lane, grid: ArenaGrid) -> void:
+	for cell: Vector2i in lane.cells():
+		if grid.get_cell(cell) != ArenaGrid.Cell.FLOOR:
+			continue
+		for dot: int in LANE_DOTS_PER_CELL:
+			var at := ArenaGrid.cell_to_world(cell) \
+					+ Vector2(lane.direction()) * ((dot + 0.5) / LANE_DOTS_PER_CELL - 0.5) * ArenaGrid.CELL_SIZE
+			draw_circle(at, LANE_DOT_RADIUS, LANE_DOT_COLOR)
+	var shadow := lane.position(_time) + Vector2(0.0, ArenaGrid.CELL_SIZE * 0.3)
+	draw_set_transform(shadow, 0.0, Vector2(1.0, SHADOW_SIZE.y / SHADOW_SIZE.x))
+	draw_circle(Vector2.ZERO, SHADOW_SIZE.x / 2.0, SHADOW_COLOR)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_sky() -> void:

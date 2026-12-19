@@ -62,7 +62,7 @@ func test_array_round_trip() -> void:
 	grid.set_flow(Vector2i(3, 3), Vector2i.LEFT)
 	grid.set_ice(Vector2i(5, 3), true)
 	var data := grid.to_array()
-	check_eq(data.size(), 4 * ArenaGrid.WIDTH * ArenaGrid.HEIGHT, "array size: cells, flows, ice, then pads")
+	check_eq(data.size(), 4 * ArenaGrid.WIDTH * ArenaGrid.HEIGHT + 1, "array size: cells, flows, ice, pads, then layout")
 	var copy := ArenaGrid.from_array(data)
 	check(copy != null, "valid data accepted")
 	if copy != null:
@@ -78,18 +78,23 @@ func test_array_round_trip() -> void:
 	data[2 * ArenaGrid.WIDTH * ArenaGrid.HEIGHT - 1] = 9
 	check(ArenaGrid.from_array(data) == null, "bad flow rejected")
 	data = grid.to_array()
-	data[data.size() - 1] = 9
+	data[data.size() - 2] = 9
 	check(ArenaGrid.from_array(data) == null, "pad without a twin rejected")
+	data = grid.to_array()
+	data[data.size() - 1] = Space.layout_count()
+	check(ArenaGrid.from_array(data) == null, "unknown layout rejected")
 
 
 func test_pads_round_trip() -> void:
 	var grid := ArenaGrid.new()
+	grid.layout = 3
 	grid.set_pads(Vector2i(3, 3), Vector2i(9, 7))
 	check_eq(grid.pad_exit(Vector2i(3, 3)), Vector2i(9, 7), "first pad leads to its twin")
 	check_eq(grid.pad_exit(Vector2i(9, 7)), Vector2i(3, 3), "and back")
 	check_eq(grid.pad_exit(Vector2i(4, 3)), ArenaGrid.NO_PAD, "no pad elsewhere")
 	var copy := ArenaGrid.from_array(grid.to_array())
 	check(copy != null and copy.pad_exit(Vector2i(9, 7)) == Vector2i(3, 3), "pads kept")
+	check(copy != null and copy.layout == 3, "layout kept")
 
 
 func test_cell_access() -> void:

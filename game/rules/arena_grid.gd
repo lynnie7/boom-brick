@@ -15,6 +15,8 @@ var _flows := PackedByteArray()
 var _ice := PackedByteArray()
 ## Space: for each teleport pad, its twin's index plus one; 0 elsewhere.
 var _pads := PackedByteArray()
+## Space: where the pads are and where the satellites fly (Space.lanes).
+var layout := 0
 var revision := 0
 
 
@@ -35,18 +37,20 @@ func duplicate() -> ArenaGrid:
 	copy._flows = _flows.duplicate()
 	copy._ice = _ice.duplicate()
 	copy._pads = _pads.duplicate()
+	copy.layout = layout
 	return copy
 
 
 static func from_array(data: PackedByteArray) -> ArenaGrid:
 	var size := WIDTH * HEIGHT
-	if data.size() != 4 * size:
+	if data.size() != 4 * size + 1 or data[4 * size] >= Space.layout_count():
 		return null
 	var grid := ArenaGrid.new()
 	grid._cells = data.slice(0, size)
 	grid._flows = data.slice(size, 2 * size)
 	grid._ice = data.slice(2 * size, 3 * size)
-	grid._pads = data.slice(3 * size)
+	grid._pads = data.slice(3 * size, 4 * size)
+	grid.layout = data[4 * size]
 	for value: int in grid._cells:
 		if value >= Cell.size():
 			return null
@@ -175,4 +179,4 @@ func count(kind: Cell) -> int:
 
 
 func to_array() -> PackedByteArray:
-	return _cells + _flows + _ice + _pads
+	return _cells + _flows + _ice + _pads + PackedByteArray([layout])

@@ -86,50 +86,50 @@ static func compute(
 			var reach: int = bombs[origin]
 			# Only a Pirate cannon blasts from inside the outer wall: its shot flies over rocks.
 			var over_rocks := grid.get_cell(origin) == ArenaGrid.Cell.WALL
-			for direction: Vector2i in DIRECTIONS:
-				var previous := origin
-				for step: int in range(1, reach + 1):
-					var cell := previous + direction
-					var kind := grid.get_cell(cell)
-					# The rock stays; the flame burns on behind it (the arena draws the rock on top).
-					var flown_over := over_rocks and kind == ArenaGrid.Cell.ROCK
-					if not flown_over and not ArenaGrid.lets_flame_through(kind):
-						if with_flames and kind == ArenaGrid.Cell.BRICK:
+			# Space: a bomb on a teleport pad blasts from its twin too.
+			var centres: Array[Vector2i] = [origin]
+			var twin := _twin_pad(grid, origin)
+			if twin != ArenaGrid.NO_PAD:
+				centres.append(twin)
+				_enter(result, links, reached, twin, origin, Vector2i(wave_index, 0), bombs, exploded, queued, next_wave,
+						with_flames)
+			for centre: Vector2i in centres:
+				for direction: Vector2i in DIRECTIONS:
+					var previous := centre
+					for step: int in range(1, reach + 1):
+						var cell := previous + direction
+						var kind := grid.get_cell(cell)
+						# The rock stays; the flame burns on behind it (the arena draws the rock on top).
+						var flown_over := over_rocks and kind == ArenaGrid.Cell.ROCK
+						if not flown_over and not ArenaGrid.lets_flame_through(kind):
+							if with_flames and kind == ArenaGrid.Cell.BRICK:
+								_credit(result.sources, reached, cell, origin, Vector2i(wave_index, step))
+							if not blocks_hit.has(cell):
+								blocks_hit[cell] = true
+								if kind == ArenaGrid.Cell.BRICK:
+									result.destroyed_bricks.append(cell)
+								elif kind == ArenaGrid.Cell.TREE:
+									result.hit_trees.append(cell)
+							break
+						_add_link(links, previous, direction)
+						_add_link(links, cell, -direction)
+						if with_flames:
 							_credit(result.sources, reached, cell, origin, Vector2i(wave_index, step))
-						if not blocks_hit.has(cell):
-							blocks_hit[cell] = true
-							if kind == ArenaGrid.Cell.BRICK:
-								result.destroyed_bricks.append(cell)
-							elif kind == ArenaGrid.Cell.TREE:
-								result.hit_trees.append(cell)
-						break
-					_add_link(links, previous, direction)
-					_add_link(links, cell, -direction)
-					if with_flames:
-						_credit(result.sources, reached, cell, origin, Vector2i(wave_index, step))
-					previous = cell
-					if bombs.has(cell) and not exploded.has(cell):
-						if not queued.has(cell):
-							queued[cell] = true
-							next_wave.append(cell)
-							result.set_off_by[cell] = origin
-						break
-					# Space: a flame entering a teleport pad comes out of its twin and runs on the same way.
-					var exit := grid.pad_exit(cell)
-					if exit == ArenaGrid.NO_PAD or kind != ArenaGrid.Cell.FLOOR \
-							or grid.get_cell(exit) != ArenaGrid.Cell.FLOOR:
-						continue
-					if not links.has(exit):
-						links[exit] = 0
-					if with_flames:
-						_credit(result.sources, reached, exit, origin, Vector2i(wave_index, step))
-					previous = exit
-					if bombs.has(exit) and not exploded.has(exit):
-						if not queued.has(exit):
-							queued[exit] = true
-							next_wave.append(exit)
-							result.set_off_by[exit] = origin
-						break
+						previous = cell
+						if bombs.has(cell) and not exploded.has(cell):
+							if not queued.has(cell):
+								queued[cell] = true
+								next_wave.append(cell)
+								result.set_off_by[cell] = origin
+							break
+						# Space: a flame entering a teleport pad comes out of its twin and runs on the same way.
+						var exit := _twin_pad(grid, cell)
+						if exit == ArenaGrid.NO_PAD:
+							continue
+						previous = exit
+						if _enter(result, links, reached, exit, origin, Vector2i(wave_index, step), bombs, exploded, queued,
+								next_wave, with_flames):
+							break
 		for cell: Vector2i in next_wave:
 			exploded[cell] = true
 		wave = next_wave
@@ -146,6 +146,33 @@ static func compute(
 		if links.has(cell) and not result.destroyed_power_ups.has(cell):
 			result.destroyed_power_ups.append(cell)
 	return result
+
+
+## The twin of a bare teleport pad on cell whose twin is bare too, or NO_PAD.
+static func _twin_pad(grid: ArenaGrid, cell: Vector2i) -> Vector2i:
+	var twin := grid.pad_exit(cell)
+	if twin == ArenaGrid.NO_PAD or grid.get_cell(cell) != ArenaGrid.Cell.FLOOR \
+			or grid.get_cell(twin) != ArenaGrid.Cell.FLOOR:
+		return ArenaGrid.NO_PAD
+	return twin
+
+
+## A flame bursting out of a teleport pad: it burns there and sets off a bomb waiting on it (true then).
+static func _enter(result: Result, links: Dictionary[Vector2i, int], reached: Dictionary[Vector2i, Vector2i],
+		cell: Vector2i, origin: Vector2i, arrival: Vector2i, bombs: Dictionary[Vector2i, int],
+		exploded: Dictionary[Vector2i, bool], queued: Dictionary[Vector2i, bool], next_wave: Array[Vector2i],
+		with_flames: bool) -> bool:
+	if not links.has(cell):
+		links[cell] = 0
+	if with_flames:
+		_credit(result.sources, reached, cell, origin, arrival)
+	if not bombs.has(cell) or exploded.has(cell):
+		return false
+	if not queued.has(cell):
+		queued[cell] = true
+		next_wave.append(cell)
+		result.set_off_by[cell] = origin
+	return true
 
 
 ## arrival: (wave, distance), compared wave first.
